@@ -1,11 +1,11 @@
-# Mini-Projet DevOps — Annuaire de Contacts (Flask + Docker)
+# Mini-Projet DevOps — Annuaire de Contacts (Flask + Docker + CI/CD)
 
 **Université Oran 1 – Ahmed Ben Bella** | FSEA – Département Informatique | M1 SI – Matière DevOps (2026-2027)
 
 ## Membres de l'équipe
 
-- **Nom et Prénom :** *[À compléter : Ahlam ...]*
-- *(Ajouter les autres membres si binôme ou trinôme)*
+- **Membre 1 :** Ahlam *(Nom à compléter)*
+- **Membre 2 :** *(Nom et Prénom à compléter)*
 
 ## Lien vers le dépôt GitHub
 
@@ -18,11 +18,14 @@
 ## Architecture du projet
 
 ```text
-MiniProjetDevops/
+Mini_Projet_DevOps/
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yml       # Pipeline GitHub Actions (Build, Test, Deploy)
 ├── .dockerignore           # Fichiers exclus du contexte de build Docker
 ├── .gitignore              # Fichiers ignorés par Git (.venv, __pycache__, etc.)
 ├── Dockerfile              # Image Docker Python 3.11-slim pour l'application Flask
-├── README.md               # Documentation du projet (partie Docker)
+├── README.md               # Rapport et documentation du projet
 ├── app.py                  # Application web Flask (routes /, /ajouter, /supprimer)
 ├── contacts.csv            # Fichier de persistance des contacts
 ├── requirements.txt        # Dépendances Python (Flask, pytest)
@@ -78,3 +81,28 @@ L'application est ensuite accessible sur [http://localhost:5000](http://localhos
    docker rm -f annuaire-contacts
    ```
 3. Relancer un nouveau conteneur avec la même option `-v` : le contact ajouté reste présent dans le tableau et dans `contacts.csv`.
+
+---
+
+## 3. Pipeline CI/CD (GitHub Actions + GHCR)
+
+Le workflow [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) se déclenche automatiquement à chaque `push` sur la branche `main` et exécute 3 étapes séquentielles :
+
+1. **Build (`build`)** : construction de l'image Docker à partir du `Dockerfile` et publication (`push`) vers **GitHub Container Registry (`ghcr.io`)** avec les tags `:latest` et `:<commit-sha>`.
+2. **Test (`test`)** : installation des dépendances Python (`requirements.txt`) et exécution automatique de la suite de tests (`pytest -v`).
+3. **Deploy (`deploy`)** : récupération (`docker pull`) de l'image depuis `ghcr.io`, lancement du conteneur avec montage du volume persistant pour `contacts.csv` sur le port `5000`, et vérification automatique de l'accessibilité HTTP ainsi que de la persistance après ajout d'un contact.
+
+### Captures d'écran
+
+- **Pipeline CI/CD (3 étapes en vert dans GitHub Actions) :**
+  *(Insérer la capture d'écran de l'onglet Actions)*
+- **Image Docker publiée dans GHCR (GitHub Packages) :**
+  *(Insérer la capture d'écran de la section Packages)*
+
+---
+
+## 4. Difficultés rencontrées et solutions apportées
+
+- **Persistance des données dans Docker :** sans montage de volume, les contacts ajoutés sont perdus à la suppression du conteneur. **Solution :** utilisation d'un montage `-v .../contacts.csv:/app/contacts.csv` lors du `docker run`.
+- **Vérification de redirection avec `curl` dans l'étape Deploy :** la route `/ajouter` retourne une redirection HTTP `302` vers `/`. **Solution :** utilisation de `curl -L` sans forcer `-X POST` lors de la redirection afin de suivre correctement la requête `GET /`.
+- **Permissions de publication sur GHCR :** le workflow nécessite les droits d'écriture sur les packages. **Solution :** ajout de `permissions: packages: write` et authentification via `secrets.GITHUB_TOKEN`.
